@@ -35,20 +35,15 @@ const specLine = computed(() => {
 const stats = computed(() => {
   const c = character.value
   if (!c) return []
-  const d = difficulty.value
+  // The newest tier is first; Raider.IO and Warcraft Logs spell its name differently.
+  const currentRaid = c.logs?.tiers[0]?.name
+  const progress = currentRaid ? c.raidProgression.find(raid => sameRaidName(raid.raid, currentRaid)) : undefined
+  const highestKey = Math.max(0, ...(c.mythicPlus?.bestRuns ?? []).filter(run => run.upgrades > 0).map(run => run.level))
   return [
     { label: 'Item level', value: c.itemLevel != null ? Math.floor(c.itemLevel).toString() : null, color: null },
+    { label: 'Raid progress', value: progress ? progressLabel(progress) : null, color: null },
     { label: 'Mythic+ score', value: c.mythicPlus ? Math.round(c.mythicPlus.score).toString() : null, color: c.mythicPlus?.color ?? null },
-    {
-      label: d ? `Best avg, ${d.difficulty}` : 'Best avg',
-      value: d?.bestAverage != null ? d.bestAverage.toFixed(1) : null,
-      color: d?.bestAverage != null ? parseColor(d.bestAverage) : null,
-    },
-    {
-      label: 'Server rank',
-      value: d?.allStars ? `#${d.allStars.serverRank}` : null,
-      color: null,
-    },
+    { label: 'Highest timed key', value: highestKey ? `+${highestKey}` : null, color: null },
     {
       label: 'Achievement points',
       value: c.achievementPoints != null ? c.achievementPoints.toLocaleString('en-GB') : null,
@@ -65,7 +60,7 @@ const parseColumns = computed(() => [
   { key: 'kills', label: 'Kills', align: 'right' as const },
   { key: 'fastest', label: 'Fastest', align: 'right' as const },
   { key: 'itemLevel', label: 'iLvl', align: 'right' as const },
-  { key: 'serverRank', label: 'Realm rank', align: 'right' as const },
+  { key: 'regionRank', label: 'EU rank', align: 'right' as const },
 ])
 
 const mplusColumns = [
@@ -141,7 +136,7 @@ usePageSeo(() => ({
 
           <p class="mt-5 text-lg text-fg-muted">
             {{ specLine }}<template v-if="character.race">, {{ character.race }}</template>
-            on {{ character.realm }}<template v-if="character.guildName">, &lt;{{ character.guildName }}&gt;</template>
+            on {{ character.realm }}
           </p>
 
           <div class="mt-6 flex flex-wrap gap-3">
@@ -236,8 +231,8 @@ usePageSeo(() => ({
               </span>
               <span v-if="difficulty.allStars">
                 · All Stars {{ Math.round(difficulty.allStars.points) }} of {{ difficulty.allStars.possiblePoints }} points
-                ({{ difficulty.allStars.spec }}), rank {{ difficulty.allStars.rank.toLocaleString('en-GB') }} worldwide,
-                {{ difficulty.allStars.regionRank.toLocaleString('en-GB') }} in EU, {{ difficulty.allStars.serverRank }} on the realm
+                ({{ spaceWords(difficulty.allStars.spec) }}), rank {{ difficulty.allStars.rank.toLocaleString('en-GB') }} worldwide,
+                {{ difficulty.allStars.regionRank.toLocaleString('en-GB') }} in EU
               </span>
             </p>
 
@@ -251,7 +246,7 @@ usePageSeo(() => ({
               <template #cell-boss="{ row }">
                 <span class="text-fg">
                   {{ row.boss }}
-                  <span v-if="row.spec && row.bestPercent != null" class="ml-1 text-xs text-fg-subtle">{{ row.spec }}</span>
+                  <span v-if="row.spec && row.bestPercent != null" class="ml-1 text-xs text-fg-subtle">{{ spaceWords(row.spec) }}</span>
                 </span>
               </template>
               <template #cell-best="{ row }">
@@ -276,8 +271,8 @@ usePageSeo(() => ({
               <template #cell-itemLevel="{ row }">
                 <span class="text-fg-muted">{{ row.itemLevel ?? '–' }}</span>
               </template>
-              <template #cell-serverRank="{ row }">
-                <span class="text-fg-muted">{{ row.serverRank != null ? `#${row.serverRank}` : '–' }}</span>
+              <template #cell-regionRank="{ row }">
+                <span class="text-fg-muted">{{ row.regionRank != null ? `#${row.regionRank.toLocaleString('en-GB')}` : '–' }}</span>
               </template>
             </DataTable>
           </template>
@@ -299,7 +294,7 @@ usePageSeo(() => ({
             >
               <span class="text-fg">{{ night.zone ?? 'Raid night' }}</span>
               <span class="text-sm text-fg-subtle">
-                {{ formatDate(night.startedAt) }} · {{ night.spec ? `${night.spec} ` : '' }}{{ roleLabel[night.role] }}
+                {{ formatDate(night.startedAt) }} · {{ night.spec ? `${spaceWords(night.spec)} ` : '' }}{{ roleLabel[night.role] }}
               </span>
             </NuxtLink>
           </li>
@@ -323,6 +318,13 @@ usePageSeo(() => ({
             Score <span class="font-semibold" :style="{ color: character.mythicPlus.color }">{{ Math.round(character.mythicPlus.score) }}</span>, from Raider.IO
           </template>
         </SectionHeading>
+
+        <p v-if="character.mythicPlus.specRanks.length" class="mb-4 text-sm text-fg-muted">
+          EU rank by spec:
+          <template v-for="(rank, index) in character.mythicPlus.specRanks" :key="rank.spec">
+            {{ index ? '· ' : '' }}{{ rank.spec }} <span class="font-semibold text-fg">#{{ rank.region.toLocaleString('en-GB') }}</span>
+          </template>
+        </p>
 
         <EmptyState v-if="!character.mythicPlus.bestRuns.length" message="No runs this season." />
         <DataTable

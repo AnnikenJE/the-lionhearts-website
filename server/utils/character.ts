@@ -6,6 +6,7 @@
 // loads under plain Vitest.
 import type { RaidDetail } from './raidDetail'
 import { rosterKey } from './roster'
+import { specsOf } from './specs'
 import { upgradeTrack, type UpgradeTracks } from './upgradeTracks'
 import { difficultyName } from './warcraftlogs'
 
@@ -51,13 +52,14 @@ export interface RaiderIoProfile {
   thumbnail_url: string | null
   realm: string
   profile_url: string
-  guild: { name: string, realm: string } | null
   gear?: { item_level_equipped: number, items: Record<string, RaiderIoItem> }
   mythic_plus_scores_by_season?: {
     scores: { all: number }
     segments: { all: { color: string } }
   }[]
   mythic_plus_best_runs?: RaiderIoRun[]
+  /** Ranks keyed by "overall", role names and "spec_<Blizzard spec id>". */
+  mythic_plus_ranks?: Record<string, { world: number, region: number, realm: number }>
   raid_progression?: Record<string, RaiderIoRaidProgress>
 }
 
@@ -88,7 +90,7 @@ interface WclBossRanking {
   fastestKill: number
   spec: string | null
   bestAmount: number
-  allStars: { serverRank: number } | null
+  allStars: { regionRank: number } | null
   bestRank: { ilvl: number } | null
 }
 
@@ -152,14 +154,14 @@ export type CharacterBossRanking = {
   fastestKillMs: number | null
   spec: string | null
   itemLevel: number | null
-  serverRank: number | null
+  regionRank: number | null
 }
 
 export interface CharacterDifficultyRankings {
   difficulty: string
   bestAverage: number | null
   medianAverage: number | null
-  allStars: Omit<WclAllStars, 'rankPercent'> | null
+  allStars: Omit<WclAllStars, 'rankPercent' | 'serverRank'> | null
   bosses: CharacterBossRanking[]
 }
 
@@ -260,7 +262,13 @@ export const toDifficultyRankings = (
   const rankings = zone?.rankings ?? []
   if (!zone || !rankings.some(ranking => ranking.totalKills > 0)) return null
 
-  const allStars = zone.allStars?.[0] ?? null
+  // Warcraft Logs sends one All Stars entry per spec the character played, in no useful
+  // order, so the first can be an off-spec. The spec with the most points is the one
+  // the character is really ranked on.
+  const allStars = (zone.allStars ?? []).reduce<WclAllStars | null>(
+    (best, entry) => (best && best.points >= entry.points ? best : entry),
+    null,
+  )
 
   return {
     difficulty: difficultyName(zone.difficulty) ?? `Difficulty ${zone.difficulty}`,
@@ -272,7 +280,6 @@ export const toDifficultyRankings = (
       possiblePoints: allStars.possiblePoints,
       rank: allStars.rank,
       regionRank: allStars.regionRank,
-      serverRank: allStars.serverRank,
     },
     bosses: rankings.map((ranking) => {
       const killed = ranking.totalKills > 0
@@ -285,7 +292,7 @@ export const toDifficultyRankings = (
         fastestKillMs: killed ? ranking.fastestKill : null,
         spec: ranking.spec,
         itemLevel: ranking.bestRank?.ilvl ?? null,
-        serverRank: killed ? ranking.allStars?.serverRank ?? null : null,
+        regionRank: killed ? ranking.allStars?.regionRank ?? null : null,
       }
     }),
   }
@@ -348,3 +355,24 @@ export const findRaidNights = (
 
   return nights
 }
+
+export interface CharacterSpecRank {
+  spec: string
+  /** Mythic+ rank among that spec in the region (EU). */
+  region: number
+}
+
+/**
+ * The character's Mythic+ rank in EU for each spec of their class that has one, in the
+ * game's spec order. A spec without runs comes back as 0 or not at all; both are left out.
+ */
+export const toMythicPlusSpecRanks = (
+  ranks: RaiderIoProfile['mythic_plus_ranks'],
+  className: string | null | undefined,
+): CharacterSpecRank[] =>
+  !ranks || !className
+    ? []
+    : specsOf(className).flatMap(({ name, id }) => {
+        const region = ranks[`spec_${id}`]?.region
+        return region ? [{ spec: name, region }] : []
+      })

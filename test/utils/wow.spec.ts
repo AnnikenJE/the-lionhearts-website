@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { characterPath, classColor, parseColor, realmSlug, trackColor } from '../../app/utils/wow'
+import {
+  characterPath,
+  classColor,
+  parseColor,
+  progressLabel,
+  realmSlug,
+  sameRaidName,
+  trackColor,
+} from '../../app/utils/wow'
 
 describe('classColor', () => {
   it('returns the official colour', () => {
@@ -67,5 +75,26 @@ describe('trackColor', () => {
     expect(trackColor('Champion 6/6')).toBe('#0070dd')
     expect(trackColor('Hero 4/6')).toBe('#a335ee')
     expect(trackColor('Myth 1/6')).toBe('#ff8000')
+  })
+})
+
+
+describe('progressLabel', () => {
+  it('counts kills on the hardest difficulty with any', () => {
+    expect(progressLabel({ total: 8, normal: 8, heroic: 7, mythic: 0 })).toBe('7/8 H')
+    expect(progressLabel({ total: 8, normal: 8, heroic: 8, mythic: 2 })).toBe('2/8 M')
+    expect(progressLabel({ total: 8, normal: 3, heroic: 0, mythic: 0 })).toBe('3/8 N')
+  })
+
+  it('is null without kills', () => {
+    expect(progressLabel({ total: 8, normal: 0, heroic: 0, mythic: 0 })).toBeNull()
+  })
+})
+
+describe('sameRaidName', () => {
+  it('matches Raider.IO and Warcraft Logs spellings of a raid', () => {
+    expect(sameRaidName('Nerubar Palace', 'Nerub-ar Palace')).toBe(true)
+    expect(sameRaidName('The Venomous Abyss', 'The Venomous Abyss')).toBe(true)
+    expect(sameRaidName('The Tidebound Grotto', 'The Venomous Abyss')).toBe(false)
   })
 })
