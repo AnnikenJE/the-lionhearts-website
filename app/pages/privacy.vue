@@ -12,18 +12,18 @@ const SOURCES = [
   {
     name: 'Raider.IO',
     url: 'https://raider.io/guilds/eu/darkmoon-faire/The%20Lionhearts',
-    body: 'The roster page, and on a character page the equipped gear, item level, Mythic+ score and best runs, and raid progression. Raider.IO builds its profiles from public game data.',
+    body: 'The roster page, and on a character page the equipped gear, item level, Mythic+ score, rank and best runs, and raid progression. Raider.IO builds its profiles from public game data.',
   },
   {
     name: 'Warcraft Logs',
     url: 'https://www.warcraftlogs.com/guild/eu/darkmoon-faire/the%20lionhearts',
-    body: 'The raid nights: which bosses we pulled, which ones died, and who was in the group. On a character page, their parses: the percentile rankings, best damage or healing per boss, kill counts and realm ranks that Warcraft Logs publishes for every ranked character. Every log shown here was uploaded by a member of the guild and is already public on Warcraft Logs; a character hidden there is not shown here either.',
+    body: 'The raid nights: which bosses we pulled, which ones died, and who was in the group. On a character page, their parses: the percentile rankings, best damage or healing per boss, kill counts and EU and world ranks that Warcraft Logs publishes for every ranked character. Every log shown here was uploaded by a member of the guild and is already public on Warcraft Logs; a character hidden there is not shown here either.',
   },
 ]
 
 const link = 'text-accent underline underline-offset-4 transition hover:no-underline'
 
-const LAST_UPDATED = '27 November 2026'
+const LAST_UPDATED = '5 December 2026'
 
 usePageSeo({
   title: 'Privacy',

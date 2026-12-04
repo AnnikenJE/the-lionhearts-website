@@ -5,6 +5,7 @@ import {
   toDifficultyRankings,
   toGear,
   toMythicPlusRuns,
+  toMythicPlusSpecRanks,
   toRaidProgression,
   toRenderUrl,
   isRenderPath,
@@ -19,7 +20,7 @@ const ranking = (name: string, totalKills: number, rankPercent = 80) => ({
   fastestKill: 300_000,
   spec: 'Arcane',
   bestAmount: 140_000,
-  allStars: { serverRank: 3 },
+  allStars: { regionRank: 3 },
   bestRank: { ilvl: 306 },
 })
 
@@ -38,13 +39,28 @@ describe('toDifficultyRankings', () => {
     const result = toDifficultyRankings(zone())!
     expect(result.difficulty).toBe('Heroic')
     expect(result.bestAverage).toBe(84.3)
-    expect(result.allStars?.serverRank).toBe(4)
+    expect(result.allStars?.regionRank).toBe(2712)
+  })
+
+  it('shows the spec with the most All Stars points, not whichever Warcraft Logs lists first', () => {
+    const result = toDifficultyRankings(zone({
+      allStars: [
+        { spec: 'Protection', points: 184.5, possiblePoints: 960, rank: 16981, regionRank: 5293, serverRank: 2, rankPercent: 40 },
+        { spec: 'Retribution', points: 430.8, possiblePoints: 960, rank: 2085, regionRank: 897, serverRank: 3, rankPercent: 85 },
+      ],
+    }))!
+    expect(result.allStars).toMatchObject({ spec: 'Retribution', regionRank: 897 })
+  })
+
+  it('has no All Stars when Warcraft Logs sends none', () => {
+    expect(toDifficultyRankings(zone({ allStars: [] }))!.allStars).toBeNull()
+    expect(toDifficultyRankings(zone({ allStars: null }))!.allStars).toBeNull()
   })
 
   it('keeps unkilled bosses but blanks their numbers, rather than showing a parse that is not there', () => {
     const [killed, unkilled] = toDifficultyRankings(zone())!.bosses
-    expect(killed).toMatchObject({ boss: 'Nek\'zali the Soulcoiler', bestPercent: 80, kills: 2, serverRank: 3, itemLevel: 306 })
-    expect(unkilled).toMatchObject({ boss: 'Ula\'tek', bestPercent: null, bestAmount: null, kills: 0, serverRank: null })
+    expect(killed).toMatchObject({ boss: 'Nek\'zali the Soulcoiler', bestPercent: 80, kills: 2, regionRank: 3, itemLevel: 306 })
+    expect(unkilled).toMatchObject({ boss: 'Ula\'tek', bestPercent: null, bestAmount: null, kills: 0, regionRank: null })
   })
 
   it('returns null for a difficulty with no kills at all, so the page does not offer it', () => {
@@ -183,5 +199,36 @@ describe('findRaidNights', () => {
   it('does not mix up two characters with the same name on different realms', () => {
     const raids = [night('a', [{ name: 'Hidril', server: 'Kilrogg' }])]
     expect(findRaidNights(raids, 'Hidril', 'defias-brotherhood')).toEqual([])
+  })
+})
+
+describe('toMythicPlusSpecRanks', () => {
+  // Exavu's real ranks from Raider.IO.
+  const ranks = {
+    spec_65: { world: 184191, region: 52903, realm: 364 },
+    spec_66: { world: 134660, region: 42962, realm: 290 },
+    spec_70: { world: 155372, region: 39590, realm: 303 },
+  }
+
+  it('gives the EU rank of every spec of the class, in the game\'s spec order', () => {
+    expect(toMythicPlusSpecRanks(ranks, 'Paladin')).toEqual([
+      { spec: 'Holy', region: 52903 },
+      { spec: 'Protection', region: 42962 },
+      { spec: 'Retribution', region: 39590 },
+    ])
+  })
+
+  it('leaves out a spec with a rank of 0 or no key', () => {
+    expect(toMythicPlusSpecRanks({ spec_65: { world: 0, region: 0, realm: 0 }, spec_70: ranks.spec_70 }, 'Paladin'))
+      .toEqual([{ spec: 'Retribution', region: 39590 }])
+  })
+
+  it('ignores ranks that belong to another class', () => {
+    expect(toMythicPlusSpecRanks(ranks, 'Priest')).toEqual([])
+  })
+
+  it('is empty without ranks or class', () => {
+    expect(toMythicPlusSpecRanks(undefined, 'Paladin')).toEqual([])
+    expect(toMythicPlusSpecRanks(ranks, null)).toEqual([])
   })
 })

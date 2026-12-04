@@ -9,6 +9,7 @@ import type {
   CharacterMythicRun,
   CharacterRaidNight,
   CharacterRaidProgress,
+  CharacterSpecRank,
   RaiderIoProfile,
   WclZoneRankings,
 } from '../../../utils/character'
@@ -26,11 +27,10 @@ export interface CharacterProfile {
   thumbnailUrl: string | null
   /** The full-body render, a transparent PNG; null without one or without Blizzard. */
   renderUrl: string | null
-  guildName: string | null
   achievementPoints: number | null
   itemLevel: number | null
   gear: CharacterGearItem[]
-  mythicPlus: { score: number, color: string, bestRuns: CharacterMythicRun[] } | null
+  mythicPlus: { score: number, color: string, specRanks: CharacterSpecRank[], bestRuns: CharacterMythicRun[] } | null
   raidProgression: CharacterRaidProgress[]
   /** Null when the character has no Warcraft Logs profile, hides it, or the API is not configured. */
   logs: {
@@ -86,7 +86,7 @@ const fetchRaiderIo = defineCache(
         region: GUILD.serverRegion.toLowerCase(),
         realm,
         name,
-        fields: 'gear,guild,raid_progression,mythic_plus_scores_by_season:current,mythic_plus_best_runs',
+        fields: 'gear,raid_progression,mythic_plus_scores_by_season:current,mythic_plus_best_runs,mythic_plus_ranks',
       },
     }).catch((error) => {
       if ((error as { statusCode?: number }).statusCode === 400) return null
@@ -162,6 +162,7 @@ const fetchCharacter = defineCache(
     const displayName = raiderIo?.name ?? wcl?.name ?? name
     const season = raiderIo?.mythic_plus_scores_by_season?.[0]
     const bestRuns = toMythicPlusRuns(raiderIo?.mythic_plus_best_runs)
+    const specRanks = toMythicPlusSpecRanks(raiderIo?.mythic_plus_ranks, raiderIo?.class)
 
     const profile: CharacterProfile = {
       name: displayName,
@@ -171,12 +172,11 @@ const fetchCharacter = defineCache(
       race: raiderIo?.race ?? null,
       thumbnailUrl: raiderIo?.thumbnail_url ?? null,
       renderUrl: toRenderUrl(media),
-      guildName: raiderIo?.guild?.name ?? null,
       achievementPoints: raiderIo?.achievement_points ?? null,
       itemLevel: raiderIo?.gear?.item_level_equipped ?? null,
       gear: toGear(raiderIo?.gear?.items, tracks),
       mythicPlus: season && (season.scores.all > 0 || bestRuns.length > 0)
-        ? { score: season.scores.all, color: season.segments.all.color, bestRuns }
+        ? { score: season.scores.all, color: season.segments.all.color, specRanks, bestRuns }
         : null,
       raidProgression: toRaidProgression(raiderIo?.raid_progression),
       // A character can hide its logs on Warcraft Logs. That is respected here too.
@@ -205,7 +205,8 @@ const fetchCharacter = defineCache(
     getKey: (realm: string, name: string, zone: number) => `${realm}:${name.toLowerCase()}:${zone}`,
     // A fix to the query string or any of these transforms shapes the stored profile,
     // so it must bust old entries the same way a change to the loader's own body would.
-    dependsOn: [WCL_QUERY, fetchAttendance, fetchLogs, findRaidNights, toGear, toMythicPlusRuns, toRaidProgression, toDifficultyRankings, rankingMetric, toRenderUrl],
+    // The spec table is data, not function source, so it is listed as its own text.
+    dependsOn: [WCL_QUERY, fetchAttendance, fetchLogs, findRaidNights, toGear, toMythicPlusRuns, toMythicPlusSpecRanks, specsOf, JSON.stringify(SPECS), toRaidProgression, toDifficultyRankings, rankingMetric, toRenderUrl],
     // Refreshed every 5 hours: this is the cache with the most distinct keys (every
     // roster member times every raid tier), so it drives most of the Workers KV write
     // volume. An hourly refresh pushed the account over 50% of the daily free-tier

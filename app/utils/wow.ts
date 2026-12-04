@@ -28,6 +28,19 @@ export const classColor = (className: string): string =>
  */
 export const spaceWords = (value: string) => value.replace(/([a-z])([A-Z])/g, '$1 $2')
 
+/** Raider.IO's raid names come from slugs ("Nerubar Palace"), Warcraft Logs' do not ("Nerub-ar Palace"). */
+export const sameRaidName = (a: string, b: string) => {
+  const key = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
+  return key(a) === key(b)
+}
+
+/** Kills on the hardest difficulty with any, the way players say it: "7/8 H". Null without kills. */
+export const progressLabel = (raid: { total: number, normal: number, heroic: number, mythic: number }): string | null =>
+  raid.mythic ? `${raid.mythic}/${raid.total} M`
+    : raid.heroic ? `${raid.heroic}/${raid.total} H`
+      : raid.normal ? `${raid.normal}/${raid.total} N`
+        : null
+
 /**
  * A realm's URL slug, from any of the ways the APIs spell it: Raider.IO says
  * "Defias Brotherhood", a Warcraft Logs player entry says "DefiasBrotherhood", and
