@@ -32,6 +32,8 @@ export default defineNuxtConfig({
     // and Blizzard's image server sends no cache header of its own, so the browser keeps
     // them a day. Well within the 30 days Blizzard's terms allow.
     '/api/render/**': { headers: { 'cache-control': 'public, max-age=86400' } },
+    // Changes only when a post is published, so crawlers may keep it an hour.
+    '/sitemap.xml': { headers: { 'cache-control': 'public, max-age=3600' } },
     // Rules moved into /about as regular sections; this keeps old links and
     // bookmarks working, landing on the first rules section (id="rules").
     '/rules': { redirect: { to: '/about#rules', statusCode: 301 } },
