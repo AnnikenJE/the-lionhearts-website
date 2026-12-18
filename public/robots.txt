@@ -42,3 +42,5 @@ Disallow: /api/
 Disallow: /*?tier=
 Disallow: /characters/
 Disallow: /raids/
+
+Sitemap: https://thelionhearts.eu/sitemap.xml
